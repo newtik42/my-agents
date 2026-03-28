@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Торговий агент — Маршрут</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="/src/assets/css/main.css" rel="stylesheet">
+<link href="/src/assets/css/clients.css" rel="stylesheet">
+
+<div id="app">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-row">
+      <div class="avatar">АМ</div>
+      <div>
+        <div class="agent-name">Андрій Мороз</div>
+        <div class="agent-role">Торговий агент · ID #0042</div>
+      </div>
+      <button class="menu-btn" @click="showMenu=true"><i class="bi bi-list" style="font-size:20px"></i></button>
+    </div>
+    <div class="stats-row">
+      <div class="stat-pill">
+        <div class="stat-num">{{ points.length }}</div>
+        <div class="stat-lbl">Всього точок</div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-num" style="color:#C8943A">{{ doneCount }}</div>
+        <div class="stat-lbl">Відвідано</div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-num" style="color:#F5E6C8">{{ points.length - doneCount - skipCount }}</div>
+        <div class="stat-lbl">Залишилось</div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-num" style="color:#e65100">{{ skipCount }}</div>
+        <div class="stat-lbl">Пропущено</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SEARCH + FILTERS -->
+  <div class="search-wrap">
+    <div class="search-inner">
+      <i class="bi bi-search search-icon"></i>
+      <input class="search-input" type="search" v-model="query"
+        placeholder="Назва, адреса або ФОП…" inputmode="search" autocomplete="off"/>
+      <button v-if="query" class="search-clear" @click="query=''">
+        <i class="bi bi-x-circle-fill"></i>
+      </button>
+    </div>
+    <div class="filter-row">
+      <button v-for="f in filters" :key="f.key"
+        class="filter-tab" :class="{active:activeFilter===f.key}"
+        @click="activeFilter=f.key">
+        {{ f.label }}
+      </button>
+    </div>
+  </div>
+
+  <!-- LIST -->
+  <div class="scroll-area">
+
+    <template v-if="grouped.length > 0">
+      <template v-for="group in grouped" :key="group.route">
+        <div class="route-section">
+          <div class="route-section-lbl"><i class="bi bi-signpost me-1"></i>{{ group.route }}</div>
+          <div class="route-section-count">{{ group.items.length }} точок</div>
+        </div>
+
+        <div v-for="p in group.items" :key="p.id"
+          class="point-card" @click="selectPoint(p)">
+          <div class="pc-top">
+            <div class="pc-body">
+              <div class="pc-name-row">
+                <div class="pc-name">{{ p.name }}</div>
+                <button class="btn-hist-inline" @click.stop="openVisits(p)" title="Історія відвідувань">
+                  <i class="bi bi-clock-history"></i>
+                </button>
+              </div>
+              <div class="pc-addr"><i class="bi bi-geo-alt" style="font-size:10px"></i> {{ p.address }}</div>
+              <div class="pc-fop">ФОП: <b>{{ p.fop }}</b></div>
+            </div>
+            <div class="pc-badge">
+              <!-- SVG status icon -->
+              <span class="status-badge" :class="statusClass(p.status)">
+                <svg v-if="p.status==='done'" width="12" height="12" viewBox="0 0 12 12" fill="none">
+                  <circle cx="6" cy="6" r="5.5" fill="#2e7d32" fill-opacity=".15" stroke="#2e7d32" stroke-width="1"/>
+                  <path d="M3.5 6l1.8 1.8L8.5 4.2" stroke="#2e7d32" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <svg v-else-if="p.status==='skip'" width="12" height="12" viewBox="0 0 12 12" fill="none">
+                  <circle cx="6" cy="6" r="5.5" fill="#e65100" fill-opacity=".1" stroke="#e65100" stroke-width="1"/>
+                  <path d="M4 4l4 4M8 4l-4 4" stroke="#e65100" stroke-width="1.4" stroke-linecap="round"/>
+                </svg>
+                <svg v-else width="12" height="12" viewBox="0 0 12 12" fill="none">
+                  <circle cx="6" cy="6" r="5.5" fill="#A0703A" fill-opacity=".1" stroke="#A0703A" stroke-width="1"/>
+                  <path d="M6 3.5v2.75l1.5 1.5" stroke="#A0703A" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                {{ statusLabel(p.status) }}
+              </span>
+              <div class="visit-meta">
+                <div class="visit-meta-date">{{ p.lastDate }}</div>
+                <div class="visit-meta-num">Візит #{{ p.lastVisit }}</div>
+              </div>
+            </div>
+          </div>
+          <div v-if="p.debt > 0" class="pc-bottom">
+            <span class="pc-tag"><i class="bi bi-exclamation-circle"></i>Борг {{ p.debt.toLocaleString('uk') }} грн</span>
+          </div>
+        </div>
+      </template>
+    </template>
+
+    <div v-else class="empty-state">
+      <div class="empty-icon"><i class="bi bi-search"></i></div>
+      <div class="empty-title">Нічого не знайдено</div>
+      <div class="empty-sub">Спробуйте змінити запит або фільтр</div>
+    </div>
+
+    <div style="height:16px"></div>
+  </div>
+
+  <!-- MENU -->
+  <div v-if="showMenu" class="offcanvas offcanvas-end show d-block" style="max-width:280px;visibility:visible">
+    <div class="offcanvas-header offcanvas-hdr">
+      <h6 class="offcanvas-ttl"><i class="bi bi-person-badge me-2"></i>Меню агента</h6>
+      <button class="btn-close oc-close" @click="showMenu=false"></button>
+    </div>
+    <div class="offcanvas-body p-0">
+      <div class="list-group list-group-flush">
+        <a v-for="m in menuItems" :key="m.label" href="#" @click.prevent
+           class="list-group-item list-group-item-action d-flex align-items-center gap-2 py-3" :class="m.cls">
+          <i :class="'bi '+m.icon" style="color:#C8943A"></i>{{ m.label }}
+        </a>
+      </div>
+    </div>
+  </div>
+  <div v-if="showMenu" class="offcanvas-backdrop fade show" @click="showMenu=false"></div>
+
+  <!-- Visit history offcanvas -->
+  <div v-if="showVisits" class="offcanvas offcanvas-bottom show d-block" style="height:65%;visibility:visible">
+    <div class="offcanvas-header offcanvas-hdr">
+      <h6 class="offcanvas-ttl"><i class="bi bi-clock-history me-2"></i>{{ activePoint?.name }} — Відвідування</h6>
+      <button class="btn-close oc-close" @click="showVisits=false"></button>
+    </div>
+    <div class="offcanvas-body px-3 py-2" style="overflow-y:auto">
+      <div v-for="v in visitHistory" :key="v.n" class="visit-item">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="vi-num">Відвідування #{{ v.n }}</div>
+            <div class="vi-date">{{ v.date }}</div>
+            <div class="vi-detail"><i class="bi bi-person me-1"></i>{{ v.agent }} · {{ v.route }}</div>
+            <div class="vi-detail"><i class="bi bi-box me-1"></i>{{ v.items }}</div>
+          </div>
+          <span class="vi-note">{{ v.note }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div v-if="showVisits" class="offcanvas-backdrop fade show" @click="showVisits=false"></div>
+
+  <div class="toast-container-custom">
+    <div v-if="toastVisible" class="toast show align-items-center text-bg-dark border-0">
+      <div class="toast-body"><i class="bi bi-check-circle-fill text-warning me-2"></i></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vue@3.4.21/dist/vue.global.prod.js"></script>
+<script>
+const{createApp,ref,computed}=Vue;
+createApp({
+  setup(){
+    const showMenu=ref(false);
+    const showVisits=ref(false);
+    const activePoint=ref(null);
+    const toastVisible=ref(false);
+    const query=ref('');
+    const activeFilter=ref('all');
+
+    const allVisitHistory=[
+      {n:14,date:'28 березня 2026',agent:'Мороз А.В.',   route:'Центр-А',items:'6 позицій',note:'Без зауважень'},
+      {n:13,date:'14 березня 2026',agent:'Мороз А.В.',   route:'Центр-А',items:'6 позицій',note:'Поповнення ×3'},
+      {n:12,date:'28 лютого 2026', agent:'Мороз А.В.',   route:'Центр-А',items:'5 позицій',note:'Відсутній Cold Brew'},
+      {n:11,date:'14 лютого 2026', agent:'Петренко В.І.',route:'Центр-Б',items:'6 позицій',note:'Заміна агента'},
+      {n:10,date:'31 січня 2026',  agent:'Мороз А.В.',   route:'Центр-А',items:'6 позицій',note:'Без зауважень'},
+    ];
+    const visitHistory=computed(()=>allVisitHistory.slice(0,activePoint.value?.lastVisit??5));
+    const openVisits=p=>{activePoint.value=p;showVisits.value=true;};
+
+    const filters=[
+      {key:'all',    label:'Всі'},
+      {key:'pending',label:'Не відвідані'},
+      {key:'done',   label:'Відвідані'},
+      {key:'skip',   label:'Пропущені'},
+      {key:'debt',   label:'З боргом'},
+    ];
+
+    const points=ref([
+      {id:1, route:'Маршрут Центр-А', name:'Cafe Aroma на Хрещатику',  address:'вул. Хрещатик, 22, Київ',       fop:'Іваненко О.М.', skus:6, lastVisit:14, lastDate:'14 бер',  status:'pending', debt:0},
+      {id:2, route:'Маршрут Центр-А', name:'Espresso Bar Podil',         address:'вул. Сагайдачного, 8, Київ',    fop:'Ткаченко В.П.', skus:4, lastVisit:12, lastDate:'14 бер',  status:'done',    debt:0},
+      {id:3, route:'Маршрут Центр-А', name:'CoffeePoint Майдан',         address:'вул. Інститутська, 1, Київ',    fop:'Бондар С.О.',   skus:6, lastVisit:9,  lastDate:'28 лют',  status:'done',    debt:1850},
+      {id:4, route:'Маршрут Центр-А', name:'Brew House Lypska',          address:'вул. Липська, 15, Київ',        fop:'Ковальчук Д.І.',skus:5, lastVisit:11, lastDate:'14 бер',  status:'pending', debt:0},
+      {id:5, route:'Маршрут Центр-А', name:'Urban Coffee Pechersk',      address:'вул. Мечникова, 3, Київ',       fop:'Поліщук Н.В.', skus:3, lastVisit:8,  lastDate:'28 лют',  status:'skip',    debt:3200},
+      {id:6, route:'Маршрут Центр-Б', name:'Drip & Go Shevchenko',       address:'бул. Шевченка, 44, Київ',       fop:'Мельник Р.А.', skus:6, lastVisit:13, lastDate:'14 бер',  status:'pending', debt:0},
+      {id:7, route:'Маршрут Центр-Б', name:'Morning Cup Lukyanivka',     address:'вул. Дегтярівська, 17, Київ',   fop:'Гриценко Л.Ф.',skus:4, lastVisit:10, lastDate:'28 лют',  status:'done',    debt:0},
+      {id:8, route:'Маршрут Центр-Б', name:'Roast Room Solomenska',      address:'вул. Солом\'янська, 5, Київ',   fop:'Дяченко Є.О.', skus:5, lastVisit:7,  lastDate:'31 січ',  status:'pending', debt:750},
+      {id:9, route:'Маршрут Центр-Б', name:'Кава та Книги Голосіїв',     address:'пр. Голосіївський, 68, Київ',   fop:'Яременко О.В.',skus:3, lastVisit:6,  lastDate:'31 січ',  status:'skip',    debt:0},
+    ]);
+
+    const menuItems=[
+      {icon:'bi-house',           label:'Головна'},
+      {icon:'bi-geo-alt',         label:'Мій маршрут'},
+      {icon:'bi-journal-text',    label:'Журнал відвідувань'},
+      {icon:'bi-bar-chart',       label:'Статистика'},
+      {icon:'bi-gear',            label:'Налаштування'},
+      {icon:'bi-box-arrow-right', label:'Вийти', cls:'text-danger'},
+    ];
+
+    const doneCount=computed(()=>points.value.filter(p=>p.status==='done').length);
+    const skipCount=computed(()=>points.value.filter(p=>p.status==='skip').length);
+
+    const filtered=computed(()=>{
+      let list=points.value;
+      const q=query.value.trim().toLowerCase();
+      if(q) list=list.filter(p=>
+        p.name.toLowerCase().includes(q)||
+        p.address.toLowerCase().includes(q)||
+        p.fop.toLowerCase().includes(q)
+      );
+      if(activeFilter.value==='pending') list=list.filter(p=>p.status==='pending');
+      else if(activeFilter.value==='done')    list=list.filter(p=>p.status==='done');
+      else if(activeFilter.value==='skip')    list=list.filter(p=>p.status==='skip');
+      else if(activeFilter.value==='debt')    list=list.filter(p=>p.debt>0);
+      return list;
+    });
+
+    // group by route
+    const grouped=computed(()=>{
+      const map={};
+      filtered.value.forEach(p=>{
+        if(!map[p.route]) map[p.route]=[];
+        map[p.route].push(p);
+      });
+      return Object.keys(map).map(r=>({route:r,items:map[r]}));
+    });
+
+    const statusClass=s=>({done:'sb-done',skip:'sb-skip',pending:'sb-pending'}[s]);
+    const statusLabel=s=>({done:'Відвідано',skip:'Пропущено',pending:'Очікує'}[s]);
+
+    const selectPoint=p=>{
+      alert(`Відкрити точку: ${p.name}`);
+    };
+
+    return{
+      showMenu,showVisits,activePoint,toastVisible,
+      query,activeFilter,filters,points,menuItems,
+      doneCount,skipCount,grouped,
+      statusClass,statusLabel,selectPoint,
+      visitHistory,openVisits
+    };
+  }
+}).mount('#app');
+</script>
